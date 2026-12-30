@@ -1,8 +1,9 @@
 <!DOCTYPE html>
-<html lang="ckb" dir="rtl">
+<html translate="no" lang="ckb" dir="rtl">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="google" content="notranslate">
 <title>داهاتەکەم</title>
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#0f6b4f">
@@ -224,12 +225,21 @@ render();
 #gate{position:fixed;inset:0;z-index:20;background:var(--bg);overflow:auto;padding:2rem 1rem}
 #gate[hidden]{display:none}
 #welcome{position:fixed;inset:0;z-index:30;background:#0f6b4f;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1rem;padding:2rem;text-align:center;cursor:pointer;transition:opacity .4s}
-#welcome img{width:7rem;height:7rem;border-radius:1.5rem;box-shadow:0 6px 24px #0005}
+#welcome svg{width:13rem;height:13rem;overflow:visible}
+#welcome .wallet{transform-origin:100px 184px;animation:wpop .6s cubic-bezier(.3,1.6,.5,1) both,wbump .35s 1.75s ease}
+#welcome .coin{opacity:0;animation:wdrop .7s cubic-bezier(.5,0,.8,.6) both}
+#welcome h2,#welcome p,#welcome small{animation:wup .6s both}
+#welcome h2{animation-delay:1.5s}#welcome p{animation-delay:1.8s}#welcome small{animation-delay:2.1s}
+@keyframes wpop{from{transform:scale(0)}}
+@keyframes wbump{50%{transform:scale(1.08,.94)}}
+@keyframes wdrop{0%{opacity:0;transform:translateY(-70px)}25%{opacity:1}100%{opacity:1;transform:translateY(62px)}}
+@keyframes wup{from{opacity:0;transform:translateY(14px)}}
+@media (prefers-reduced-motion:reduce){#welcome *{animation:none!important}}
 #welcome h2{color:#fff;font-size:2rem;margin:0}
 #welcome p{margin:0;font-size:1.1rem}
 #welcome small{position:absolute;bottom:3rem;font-size:1rem;opacity:.9}
 </style>
-<div id="welcome"><img src="icon-192.png" alt=""><h2>بەخێربێیت 👋</h2><p>داهاتەکەم — داهات و خەرجییەکانت بە ئاسانی</p><small>دروستکراوە لەلایەن <bdi>Hevar Ashraf</bdi></small></div>
+<div id="welcome"><svg viewBox="0 0 200 200" aria-hidden="true"><g class="wallet"><rect x="52" y="86" width="96" height="30" rx="10" fill="#d9a93a"/><g class="coin" style="animation-delay:0.6s"><circle cx="76" cy="62" r="15" fill="#f2c14e" stroke="#fff3" stroke-width="3"/><circle cx="76" cy="62" r="7" fill="none" stroke="#b8891f" stroke-width="3"/></g><g class="coin" style="animation-delay:0.95s"><circle cx="104" cy="62" r="15" fill="#f2c14e" stroke="#fff3" stroke-width="3"/><circle cx="104" cy="62" r="7" fill="none" stroke="#b8891f" stroke-width="3"/></g><g class="coin" style="animation-delay:1.3s"><circle cx="128" cy="62" r="15" fill="#f2c14e" stroke="#fff3" stroke-width="3"/><circle cx="128" cy="62" r="7" fill="none" stroke="#b8891f" stroke-width="3"/></g><rect x="40" y="100" width="120" height="84" rx="16" fill="#fff"/><rect x="118" y="126" width="50" height="32" rx="12" fill="#f2c14e"/><circle cx="132" cy="142" r="5" fill="#0f6b4f"/></g></svg><h2>بەخێربێیت</h2><p>پارەکەت بە ئاسانی بەڕێوەببە</p><small>دروستکراوە لەلایەن <bdi>Hevar Ashraf</bdi></small></div>
 <div id="gate"><div class="card wrap" style="--a:var(--brand)">
 <h2>👤 خۆتۆمارکردن</h2>
 <p>بۆ دروستکردنی هەژمار یان چوونەژوورەوە، یەکێک هەڵبژێرە.</p>
@@ -240,7 +250,7 @@ render();
 <script>
 (()=>{const w=document.getElementById('welcome');let done=false;
 const close=()=>{if(done)return;done=true;w.style.opacity=0;setTimeout(()=>w.remove(),400)};
-w.onclick=close;setTimeout(close,2500);
+w.onclick=close;setTimeout(close,3800);
 try{if(localStorage.getItem('dahatakam.signedin'))document.getElementById('gate').hidden=true}catch(e){}})();
 </script>
 <script src="https://www.gstatic.com/firebasejs/13.5.1/firebase-app-compat.js"></script>
