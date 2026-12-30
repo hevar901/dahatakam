@@ -223,14 +223,26 @@ render();
 <style>
 #gate{position:fixed;inset:0;z-index:20;background:var(--bg);overflow:auto;padding:2rem 1rem}
 #gate[hidden]{display:none}
+#welcome{position:fixed;inset:0;z-index:30;background:#0f6b4f;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1rem;padding:2rem;text-align:center;cursor:pointer;transition:opacity .4s}
+#welcome img{width:7rem;height:7rem;border-radius:1.5rem;box-shadow:0 6px 24px #0005}
+#welcome h2{color:#fff;font-size:2rem;margin:0}
+#welcome p{margin:0;font-size:1.1rem}
+#welcome small{position:absolute;bottom:3rem;font-size:1rem;opacity:.9}
 </style>
+<div id="welcome"><img src="icon-192.png" alt=""><h2>بەخێربێیت 👋</h2><p>داهاتەکەم — داهات و خەرجییەکانت بە ئاسانی</p><small>دروستکراوە لەلایەن <bdi>Hevar Ashraf</bdi></small></div>
 <div id="gate"><div class="card wrap" style="--a:var(--brand)">
-<h2>👋 بەخێربێیت بۆ داهاتەکەم</h2>
+<h2>👤 خۆتۆمارکردن</h2>
 <p>بۆ دروستکردنی هەژمار یان چوونەژوورەوە، یەکێک هەڵبژێرە.</p>
 <button class="big" id="gGoogle">🔵 چوونەژوورەوە بە گۆگڵ</button>
 <form id="gPhone" novalidate><label for="phone">یان ژمارەی مۆبایل</label><input id="phone" type="tel" inputmode="tel" dir="ltr" placeholder="0750 000 0000" autocomplete="tel"><button class="big ghost">📱 ناردنی کۆد</button></form>
 <form id="gCode" novalidate hidden><label for="code">ئەو کۆدەی بە نامە بۆت هات</label><input id="code" inputmode="numeric" dir="ltr" maxlength="6" autocomplete="one-time-code"><button class="big">✔️ دڵنیاکردنەوە</button></form>
 <p class="err" id="gErr" role="alert"></p><div id="rc"></div></div></div>
+<script>
+(()=>{const w=document.getElementById('welcome');let done=false;
+const close=()=>{if(done)return;done=true;w.style.opacity=0;setTimeout(()=>w.remove(),400)};
+w.onclick=close;setTimeout(close,2500);
+try{if(localStorage.getItem('dahatakam.signedin'))document.getElementById('gate').hidden=true}catch(e){}})();
+</script>
 <script src="https://www.gstatic.com/firebasejs/13.5.1/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/13.5.1/firebase-auth-compat.js"></script>
 <script>
@@ -239,7 +251,7 @@ const G=$('gate'),FLAG='dahatakam.signedin';
 const lock=on=>{G.hidden=!on;['header','main','nav'].forEach(t=>document.querySelector(t).inert=on)};
 const err=m=>$('gErr').textContent=m;
 const flag=v=>{try{if(v===undefined)return localStorage.getItem(FLAG);v?localStorage.setItem(FLAG,'1'):localStorage.removeItem(FLAG)}catch(e){}};
-lock(true);
+lock(!flag());
 if(!window.firebase||!firebase.auth){if(flag())lock(false);else err('بۆ یەکەمجار پێویستت بە ئینتەرنێتە. ئینتەرنێت بکەرەوە و ئەپەکە دووبارە بکەرەوە.');return}
 firebase.initializeApp({apiKey:"AIzaSyC1IPScy1HjFmUame6Vu1xzxJZWGGIlqC4",authDomain:"dahatakam-2332f.firebaseapp.com",projectId:"dahatakam-2332f",storageBucket:"dahatakam-2332f.firebasestorage.app",messagingSenderId:"910838963384",appId:"1:910838963384:web:7fb8662f6de53cd648e84d"});
 const auth=firebase.auth();auth.languageCode='ar';
