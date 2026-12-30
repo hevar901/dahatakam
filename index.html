@@ -268,8 +268,9 @@ for(const k of new Set([...Object.keys(l),...Object.keys(shadow)])){const j=stab
 (j?c.doc(k).set(l[k]):c.doc(k).delete()).then(()=>{if(c!==col)return;if(j)shadow[k]=j;else delete shadow[k];delete sent[k];keep();status()},e=>{delete sent[k];fail(e)})}
 status()}
 function pull(snap){if(snap.metadata.fromCache)return;
-const cloud={};snap.forEach(d=>cloud[d.id]=d.data());const l=local();let changed=false;
+const cloud={},pending=new Set();snap.forEach(d=>{cloud[d.id]=d.data();if(d.metadata&&d.metadata.hasPendingWrites)pending.add(d.id)});const l=local();let changed=false;
 for(const k of new Set([...Object.keys(cloud),...Object.keys(shadow)])){const lj=stable(l[k]),cj=stable(cloud[k]);
+if(pending.has(k))continue; /* not confirmed by the server yet */
 const untouched=lj===shadow[k]||(shadow[k]===undefined&&cj!==undefined);
 if(!untouched)continue;
 if(lj!==cj){changed=true;if(cj)l[k]=cloud[k];else delete l[k]}
