@@ -90,7 +90,7 @@ const valid=x=>x&&(x.type==='in'||x.type==='out')&&Number.isFinite(x.amt)&&x.amt
 const validDebt=x=>x&&(x.dir==='me'||x.dir==='i')&&typeof x.name==='string'&&Number.isFinite(x.amt)&&x.amt>0&&Number.isFinite(x.paid)&&/^\d{4}-\d\d-\d\d$/.test(x.date)&&/^[a-z0-9]+$/i.test(x.id);
 function adopt(d){S.items=(d.items||[]).filter(valid);S.debts=(d.debts||[]).filter(validDebt);const s=d.set||{};S.set={cur:s.cur==='USD'?'USD':'IQD',size:['m','l','xl'].includes(s.size)?s.size:'m',theme:['auto','light','dark'].includes(s.theme)?s.theme:'auto',digits:s.digits==='en'?'en':'ku',limit:+s.limit>0?+s.limit:0}}
 try{const r=localStorage.getItem(KEY);if(r)adopt(JSON.parse(r))}catch(e){canSave=false}
-const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S));canSave=true}catch(e){canSave=false}};
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S));canSave=true}catch(e){canSave=false}if(window.onSave)window.onSave()};
 let tab='in',mode='day',editing=null,draft={};
 
 const ku=s=>S.set.digits==='ku'?String(s).replace(/\d/g,d=>'٠١٢٣٤٥٦٧٨٩'[d]):String(s);
@@ -172,7 +172,7 @@ return `<div class="card"><h2>⚙️ ڕێکخستنەکان</h2>
 <p class="mut">تەنها ناوی دراو دەگۆڕێت، بڕەکان ناگۆڕێن بۆ نرخی دراوی تر.</p>
 <label for="limit">سنووری خەرجی مانگانە (٠ = بێ سنوور)</label><input id="limit" inputmode="decimal" value="${S.set.limit||''}"></div>
 <div class="card"><h2>👤 هەژمار</h2><button type="button" class="big ghost" data-act="signout">🚪 چوونەدەرەوە لە هەژمار</button></div>
-<div class="card"><h2>💾 پاراستنی زانیاری</h2><p class="mut">زانیارییەکانت تەنها لەم ئامێرە هەڵدەگیرێن. کۆپییەک لە شوێنێکی پارێزراو دابنێ.</p>
+<div class="card"><h2>💾 پاراستنی زانیاری</h2><p class="mut">زانیارییەکانت لە هەژمارەکەت پاشەکەوت دەکرێن. دەتوانیت کۆپییەکیش لای خۆت هەڵبگریت.</p>
 <button class="big" data-act="backup">📋 کۆپیکردنی زانیاری</button>
 <label for="bk">گەڕاندنەوە: کۆپییەکە لێرە دابنێ</label><textarea id="bk" rows="3" dir="ltr"></textarea>
 <button class="big ghost" data-act="restore">گەڕاندنەوە</button></div>
@@ -253,8 +253,47 @@ const close=()=>{if(done)return;done=true;w.style.opacity=0;setTimeout(()=>w.rem
 w.onclick=close;setTimeout(close,3800);
 try{if(localStorage.getItem('dahatakam.signedin'))document.getElementById('gate').hidden=true}catch(e){}})();
 </script>
+<script>
+/* cloud sync: every entry is one document in users/{uid}/data */
+(()=>{
+let col=null,uid=null,unsub=null,shadow={},sent={},ready=false;
+const stable=o=>o===undefined?undefined:JSON.stringify(o,Object.keys(o).sort());
+const note=t=>{let el=$('sync');if(!el){el=document.createElement('div');el.id='sync';el.style.cssText='font-size:.8rem;opacity:.85';document.querySelector('header h1').after(el)}el.textContent=t};
+const local=()=>{const m={set:{...S.set}};S.items.forEach(x=>m['i_'+x.id]=x);S.debts.forEach(x=>m['d_'+x.id]=x);return m};
+const keep=()=>{try{localStorage.setItem('dahatakam.shadow.'+uid,JSON.stringify(shadow))}catch(e){}};
+const status=()=>{if(!ready)return;const l=local(),left=[...new Set([...Object.keys(l),...Object.keys(shadow)])].some(k=>stable(l[k])!==shadow[k]);note(left?'⏳ چاوەڕێی ئینتەرنێت بۆ پاشەکەوتکردن':'☁️ لە هەژمارەکەت پاشەکەوت کراوە')};
+const fail=e=>note(e&&e.code==='permission-denied'?'⚠️ پاشەکەوتی ئۆنلاین هێشتا ڕێگەپێدراو نییە':'⚠️ ئێستا لە ئۆنلاین پاشەکەوت نەکرا');
+function push(){if(!ready)return;const l=local(),c=col;
+for(const k of new Set([...Object.keys(l),...Object.keys(shadow)])){const j=stable(l[k]);if(j===shadow[k]||sent[k]===(j||'-'))continue;sent[k]=j||'-';
+(j?c.doc(k).set(l[k]):c.doc(k).delete()).then(()=>{if(c!==col)return;if(j)shadow[k]=j;else delete shadow[k];delete sent[k];keep();status()},e=>{delete sent[k];fail(e)})}
+status()}
+function pull(snap){if(snap.metadata.fromCache)return;
+const cloud={};snap.forEach(d=>cloud[d.id]=d.data());const l=local();let changed=false;
+for(const k of new Set([...Object.keys(cloud),...Object.keys(shadow)])){const lj=stable(l[k]),cj=stable(cloud[k]);
+const untouched=lj===shadow[k]||(shadow[k]===undefined&&cj!==undefined);
+if(!untouched)continue;
+if(lj!==cj){changed=true;if(cj)l[k]=cloud[k];else delete l[k]}
+if(cj)shadow[k]=cj;else delete shadow[k]}
+if(changed){const pick=p=>Object.keys(l).filter(k=>k.startsWith(p)).map(k=>l[k]);adopt({items:pick('i_'),debts:pick('d_'),set:l.set});try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}render()}
+keep();ready=true;push()}
+window.onSave=push;
+window.cloudUser=u=>{
+if(unsub)unsub();unsub=null;ready=false;col=null;sent={};
+if(!u){const el=$('sync');if(el)el.remove();return}
+uid=u.uid;if(!uid||!canSave)return;
+try{const owner=localStorage.getItem('dahatakam.owner');
+if(owner&&owner!==uid){localStorage.setItem(KEY+'.'+owner,JSON.stringify(S));adopt(JSON.parse(localStorage.getItem(KEY+'.'+uid)||'{"items":[],"debts":[]}'));localStorage.setItem(KEY,JSON.stringify(S));draft={};editing=null;render()}
+localStorage.setItem('dahatakam.owner',uid);
+shadow=localStorage.getItem(KEY)?JSON.parse(localStorage.getItem('dahatakam.shadow.'+uid)||'{}'):{}}catch(e){shadow={}}
+if(!firebase.firestore){note('⚠️ ئینتەرنێت نییە، تەنها لەم مۆبایلە پاشەکەوت دەکرێت');return}
+col=firebase.firestore().collection('users').doc(uid).collection('data');
+note('⏳ بەستنەوە بە هەژمارەکەت…');
+unsub=col.onSnapshot({includeMetadataChanges:true},pull,fail)};
+})();
+</script>
 <script src="https://www.gstatic.com/firebasejs/13.5.1/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/13.5.1/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore-compat.js"></script>
 <script>
 (()=>{
 const G=$('gate'),FLAG='dahatakam.signedin';
@@ -267,7 +306,7 @@ firebase.initializeApp({apiKey:"AIzaSyC1IPScy1HjFmUame6Vu1xzxJZWGGIlqC4",authDom
 const auth=firebase.auth();auth.languageCode='ar';
 const MSG={'auth/unauthorized-domain':'ئەم لینکە لە Firebase ڕێگەپێدراو نییە (Authorized domains).','auth/operation-not-allowed':'ئەم ڕێگایە هێشتا لە Firebase چالاک نەکراوە.','auth/billing-not-enabled':'چوونەژوورەوە بە ژمارە هێشتا چالاک نەکراوە. گۆگڵ بەکاربهێنە.','auth/invalid-phone-number':'ژمارەکە دروست نییە.','auth/invalid-verification-code':'کۆدەکە هەڵەیە.','auth/too-many-requests':'زۆر هەوڵت دا. دواتر تاقی بکەرەوە.','auth/network-request-failed':'ئینتەرنێتت نییە.','auth/popup-blocked':'وێبگەڕەکە پەنجەرەکەی گرت. دووبارە دابگرە.','auth/popup-closed-by-user':''};
 const fail=e=>err(e.code in MSG?MSG[e.code]:'هەڵەیەک ڕوویدا: '+(e.code||e.message));
-auth.onAuthStateChanged(u=>{flag(!!u);lock(!u);const n=u&&(u.displayName||u.phoneNumber);document.querySelector('header h1').textContent='💰 داهاتەکەم'+(n?' — \u2068'+n+'\u2069':'');$('gCode').hidden=true;err('')});
+auth.onAuthStateChanged(u=>{flag(!!u);lock(!u);const n=u&&(u.displayName||u.phoneNumber);document.querySelector('header h1').textContent='💰 داهاتەکەم'+(n?' — \u2068'+n+'\u2069':'');$('gCode').hidden=true;err('');cloudUser(u)});
 $('gGoogle').onclick=()=>{err('');auth.signInWithPopup(new firebase.auth.GoogleAuthProvider()).catch(fail)};
 let verifier,confirmation,busy=false;
 $('gPhone').onsubmit=async e=>{e.preventDefault();e.stopPropagation();if(busy)return;
