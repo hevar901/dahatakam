@@ -17,6 +17,7 @@
 body{font-family:Vazirmatn,Tahoma,sans-serif;background:var(--bg);color:var(--ink);line-height:1.7;padding-bottom:6.5rem}
 button,input,select,textarea{font:inherit;color:inherit}button{cursor:pointer}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
+.usd{display:block;font-size:.85rem;font-weight:600;opacity:.8}.usd:empty{display:none}
 </style>
 </head>
 <body>
@@ -88,7 +89,7 @@ const $=id=>document.getElementById(id);
 let S={items:[],debts:[],set:{cur:'IQD',size:'m',theme:'auto',digits:'ku',limit:0}},canSave=true;
 const valid=x=>x&&(x.type==='in'||x.type==='out')&&Number.isFinite(x.amt)&&x.amt>0&&/^\d{4}-\d\d-\d\d$/.test(x.date)&&/^[a-z0-9]+$/i.test(x.id);
 const validDebt=x=>x&&(x.dir==='me'||x.dir==='i')&&typeof x.name==='string'&&Number.isFinite(x.amt)&&x.amt>0&&Number.isFinite(x.paid)&&/^\d{4}-\d\d-\d\d$/.test(x.date)&&/^[a-z0-9]+$/i.test(x.id);
-function adopt(d){S.items=(d.items||[]).filter(valid);S.debts=(d.debts||[]).filter(validDebt);const s=d.set||{};S.set={cur:s.cur==='USD'?'USD':'IQD',size:['m','l','xl'].includes(s.size)?s.size:'m',theme:['auto','light','dark'].includes(s.theme)?s.theme:'auto',digits:s.digits==='en'?'en':'ku',limit:+s.limit>0?+s.limit:0}}
+function adopt(d){S.items=(d.items||[]).filter(valid);S.debts=(d.debts||[]).filter(validDebt);const s=d.set||{};S.set={cur:s.cur==='USD'?'USD':'IQD',size:['m','l','xl'].includes(s.size)?s.size:'m',theme:['auto','light','dark'].includes(s.theme)?s.theme:'auto',digits:s.digits==='en'?'en':'ku',limit:+s.limit>0?+s.limit:0,rate:+s.rate>0?+s.rate:0}}
 try{const r=localStorage.getItem(KEY);if(r)adopt(JSON.parse(r))}catch(e){canSave=false}
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S));canSave=true}catch(e){canSave=false}if(window.onSave)window.onSave()};
 let tab='in',mode='day',editing=null,draft={};
@@ -96,6 +97,11 @@ let tab='in',mode='day',editing=null,draft={};
 const ku=s=>S.set.digits==='ku'?String(s).replace(/\d/g,d=>'٠١٢٣٤٥٦٧٨٩'[d]):String(s);
 const num=n=>ku(Math.abs(n).toLocaleString('en-US',{maximumFractionDigits:2}));
 const money=n=>(n<0?'\u200F−':'')+num(n)+(S.set.cur==='USD'?' $':' د.ع');
+let auto={rate:0,date:''};try{const a=JSON.parse(localStorage.getItem('dahatakam.fx'));if(a&&a.rate>0)auto=a}catch(e){}
+const rate=()=>S.set.rate||auto.rate;
+const usdText=n=>S.set.cur==='IQD'&&rate()&&n?(n<0?'\u200F−':'≈ ')+ltr((Math.abs(n)/rate()*100).toLocaleString('en-US',{maximumFractionDigits:2}))+' $':'';
+const usd=n=>`<small class="usd">${usdText(n)}</small>`;
+const dual=n=>money(n)+usd(n);
 const toEn=s=>s.replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/[۰-۹]/g,d=>'۰۱۲۳۴۵۶۷۸۹'.indexOf(d)).replace(/[,،٬\s]/g,'').replace('٫','.');
 const iso=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
 const today=()=>iso(new Date());
@@ -116,21 +122,22 @@ function look(){const t=S.set.theme;document.documentElement.dataset.theme=t==='
 dark.onchange=look;
 
 function header(){const m=S.items.filter(x=>x.date.startsWith(today().slice(0,7))),i=sum(m,'in'),o=sum(m,'out');
-$('mIn').textContent=money(i);$('mOut').textContent=money(o);$('bal').textContent=money(i-o);
+$('mIn').innerHTML=dual(i);$('mOut').innerHTML=dual(o);$('bal').innerHTML=dual(i-o);
 $('balLabel').textContent=i-o<0?'⚠️ کەمهێنانی ئەم مانگە':'ماوەی ئەم مانگە';return o}
 
+const usdNow=v=>`<small class="usd" id="amtUsd">${usdText(+toEn(String(v))||0)}</small>`;
 function entryPage(type){
 const inc=type==='in',word=inc?'داهات':'خەرجی',d=draft[type]||(draft[type]={amt:'',cat:CATS[type][0][0],date:today(),note:''});
 const list=S.items.filter(x=>x.type===type).sort((a,b)=>b.date.localeCompare(a.date)||b.at-a.at);
 return `<form class="card" id="form" style="--a:var(--${type})" novalidate>
 <h2>${editing?'✏️ دەستکاریکردنی':'➕ زیادکردنی'} ${word}</h2>
 <label for="amt">بڕی پارە</label><input id="amt" inputmode="decimal" autocomplete="off" placeholder="٠" value="${esc(d.amt)}">
-<p class="err" id="err" role="alert"></p>
+${usdNow(d.amt)}<p class="err" id="err" role="alert"></p>
 <label>جۆر</label><div class="chips">${CATS[type].map(c=>`<button type="button" class="chip" data-cat="${c[0]}" aria-pressed="${d.cat===c[0]}"><span>${c[1]}</span>${c[2]}</button>`).join('')}</div>
 ${datePick(d.date)}
 <label for="note">تێبینی (ئارەزوومەندانە)</label><input id="note" maxlength="80" value="${esc(d.note)}">
 <button class="big">✔️ پاشەکەوت بکە</button>${editing?'<button type="button" class="big ghost" data-act="cancel">پاشگەزبوونەوە</button>':''}</form>
-<div class="card"><h2>دوایین ${word}ەکان</h2>${list.length?list.slice(0,30).map(x=>`<div class="row"><span class="i">${cat(x)[1]}</span><span class="t">${cat(x)[2]}<small>${dayName(x.date)}${x.note?' · '+esc(x.note):''}</small><b class="${type}">${money(x.amt)}</b></span><button class="ic" data-edit="${x.id}" aria-label="دەستکاری">✏️</button><button class="ic" data-del="${x.id}" aria-label="سڕینەوە">🗑️</button></div>`).join(''):'<p class="mut">هێشتا هیچ تۆمارێک نییە. بڕی پارە بنووسە و پاشەکەوتی بکە.</p>'}</div>`}
+<div class="card"><h2>دوایین ${word}ەکان</h2>${list.length?list.slice(0,30).map(x=>`<div class="row"><span class="i">${cat(x)[1]}</span><span class="t">${cat(x)[2]}<small>${dayName(x.date)}${x.note?' · '+esc(x.note):''}</small><b class="${type}">${dual(x.amt)}</b></span><button class="ic" data-edit="${x.id}" aria-label="دەستکاری">✏️</button><button class="ic" data-del="${x.id}" aria-label="سڕینەوە">🗑️</button></div>`).join(''):'<p class="mut">هێشتا هیچ تۆمارێک نییە. بڕی پارە بنووسە و پاشەکەوتی بکە.</p>'}</div>`}
 
 function reportPage(){
 const len={day:10,month:7,year:4}[mode],g={};S.items.forEach(x=>(g[x.date.slice(0,len)]||=[]).push(x));
@@ -152,15 +159,15 @@ function debtPage(){
 const d=draft.debt||(draft.debt={dir:'me',name:'',amt:'',date:today(),note:''});
 const total=dir=>S.debts.filter(x=>x.dir===dir).reduce((t,x)=>t+left(x),0);
 const list=[...S.debts].sort((a,b)=>(left(a)===0)-(left(b)===0)||b.date.localeCompare(a.date)||b.at-a.at);
-return `<div class="card"><div class="line"><span>🟢 قەرزم لای خەڵک</span><b class="in">${money(total('me'))}</b></div><div class="line"><span>🔴 قەرزی سەر خۆم</span><b class="out">${money(total('i'))}</b></div></div>
+return `<div class="card"><div class="line"><span>🟢 قەرزم لای خەڵک</span><b class="in">${dual(total('me'))}</b></div><div class="line"><span>🔴 قەرزی سەر خۆم</span><b class="out">${dual(total('i'))}</b></div></div>
 <form class="card" id="form" style="--a:var(--brand)" novalidate><h2>${editing?'✏️ دەستکاریکردنی':'➕ زیادکردنی'} قەرز</h2>
 <div class="seg">${[['me','🟢 من داومە'],['i','🔴 من وەرمگرتووە']].map(([v,t])=>`<button type="button" data-dir="${v}" aria-pressed="${d.dir===v}">${t}</button>`).join('')}</div>
 <label for="name">ناوی کەسەکە</label><input id="name" maxlength="50" value="${esc(d.name)}">
 <label for="amt">بڕی پارە</label><input id="amt" inputmode="decimal" autocomplete="off" placeholder="٠" value="${esc(d.amt)}">
-<p class="err" id="err" role="alert"></p>${datePick(d.date)}
+${usdNow(d.amt)}<p class="err" id="err" role="alert"></p>${datePick(d.date)}
 <label for="note">تێبینی (ئارەزوومەندانە)</label><input id="note" maxlength="80" value="${esc(d.note)}">
 <button class="big">✔️ پاشەکەوت بکە</button>${editing?'<button type="button" class="big ghost" data-act="cancel">پاشگەزبوونەوە</button>':''}</form>
-<div class="card"><h2>لیستی قەرزەکان</h2>${list.map(x=>`<div class="row"><span class="i">${left(x)?(x.dir==='me'?'🟢':'🔴'):'✅'}</span><span class="t"><b>${esc(x.name)}</b><small>${x.dir==='me'?'من داومە':'من وەرمگرتووە'} · ${dayName(x.date)}${x.note?' · '+esc(x.note):''}</small><small>کۆ: ${money(x.amt)} · دراوەتەوە: ${money(x.paid)}</small><b class="${x.dir==='me'?'in':'out'}">${left(x)?'ماوە: '+money(left(x)):'تەواو بووە'}</b>${left(x)?`<br><button class="ic" data-pay="${x.id}" style="padding:0 .8rem">💵 دانەوەی پارە</button>`:''}</span><button class="ic" data-dedit="${x.id}" aria-label="دەستکاری">✏️</button><button class="ic" data-ddel="${x.id}" aria-label="سڕینەوە">🗑️</button></div>`).join('')||'<p class="mut">هیچ قەرزێک تۆمار نەکراوە.</p>'}</div>`}
+<div class="card"><h2>لیستی قەرزەکان</h2>${list.map(x=>`<div class="row"><span class="i">${left(x)?(x.dir==='me'?'🟢':'🔴'):'✅'}</span><span class="t"><b>${esc(x.name)}</b><small>${x.dir==='me'?'من داومە':'من وەرمگرتووە'} · ${dayName(x.date)}${x.note?' · '+esc(x.note):''}</small><small>کۆ: ${money(x.amt)} · دراوەتەوە: ${money(x.paid)}</small>${usd(x.amt)&&left(x)===0?usd(x.amt):''}<b class="${x.dir==='me'?'in':'out'}">${left(x)?'ماوە: '+money(left(x)):'تەواو بووە'}</b>${usd(left(x))}${left(x)?`<br><button class="ic" data-pay="${x.id}" style="padding:0 .8rem">💵 دانەوەی پارە</button>`:''}</span><button class="ic" data-dedit="${x.id}" aria-label="دەستکاری">✏️</button><button class="ic" data-ddel="${x.id}" aria-label="سڕینەوە">🗑️</button></div>`).join('')||'<p class="mut">هیچ قەرزێک تۆمار نەکراوە.</p>'}</div>`}
 
 function settingsPage(){
 const seg=(k,o)=>`<div class="seg">${o.map(([v,t])=>`<button data-set="${k}" data-v="${v}" aria-pressed="${S.set[k]===v}">${t}</button>`).join('')}</div>`;
@@ -179,10 +186,28 @@ return `<div class="card"><h2>⚙️ ڕێکخستنەکان</h2>
 <div class="card"><h2>🧪 تاقیکردنەوە</h2><button class="big ghost" data-act="sample">زیادکردنی داتای نموونە</button><button class="big ghost" data-act="unsample">سڕینەوەی داتای نموونە</button>
 <button class="big" style="--a:var(--out)" data-act="wipe">🗑️ سڕینەوەی هەموو شتێک</button></div>`}
 
+let fx={from:'usd',v:''};
+const fxOut=()=>{const r=rate()/100,n=+toEn(fx.v);if(!r)return'سەرەتا نرخی ئەمڕۆی ١٠٠ دۆلار بنووسە.';if(!(n>0))return'';
+return fx.from==='usd'?`= ${ku(Math.round(n*r).toLocaleString('en-US'))} د.ع`:`= ${ltr((n/r).toLocaleString('en-US',{maximumFractionDigits:2}))} $`};
+const fxCard=()=>`<div class="card"><h2>💱 دۆلار و دینار</h2>
+<label for="fxRate">نرخی ١٠٠ دۆلار بە دینار</label><input id="fxRate" inputmode="numeric" autocomplete="off" value="${S.set.rate||''}" placeholder="${auto.rate?'خۆکار: '+auto.rate.toLocaleString('en-US'):''}">
+<small class="mut">${S.set.rate?'نرخی دەستی. بۆ نرخی خۆکار خانەکە بەتاڵ بکە.':auto.rate?'نرخی خۆکاری بازاڕی بەغدا '+ltr(auto.date)+' · <a href="https://iraqsm.com" target="_blank" rel="noopener">Data: IQWealth</a>':'نرخی خۆکار بەردەست نییە، خۆت بینووسە.'}</small>
+<label for="fxUsd">دۆلار $</label><input id="fxUsd" inputmode="decimal" autocomplete="off" value="${fx.from==='usd'?esc(fx.v):''}">
+<label for="fxIqd">دینار د.ع</label><input id="fxIqd" inputmode="decimal" autocomplete="off" value="${fx.from==='iqd'?esc(fx.v):''}">
+<p id="fxRes" role="status" style="font-size:1.5rem;font-weight:800;margin-top:.6rem">${fxOut()}</p></div>`;
+document.addEventListener('input',e=>{const t=e.target.id;if(t==='fxUsd'||t==='fxIqd'){fx={from:t==='fxUsd'?'usd':'iqd',v:e.target.value};$(t==='fxUsd'?'fxIqd':'fxUsd').value=''}
+else if(t==='fxRate'){const n=+toEn(e.target.value);S.set.rate=n>0?n:0;header()}else return;$('fxRes').textContent=fxOut()});
+document.addEventListener('change',e=>{if(e.target.id==='fxRate')save()});
+async function getRate(){try{const r=await fetch('https://iraqsm.com/data/fx.json',{cache:'no-store'});const j=await r.json(),d=j.data||j,p=d.parallel;
+const v=+p.sell||+p.buy;if(!(v>500&&v<5000))return;
+auto={rate:Math.round(v*100),date:String(p.publishedAt||j.asOf||'').slice(0,10)};try{localStorage.setItem('dahatakam.fx',JSON.stringify(auto))}catch(e){}
+if(!/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName))render()}catch(e){}}
+setTimeout(getRate,0);setInterval(getRate,18e5);document.addEventListener('visibilitychange',()=>{if(!document.hidden)getRate()});
+document.addEventListener('input',e=>{const a=$('amtUsd');if(a&&e.target.id==='amt')a.textContent=usdText(+toEn(e.target.value)||0)});
 function render(){
 look();const spent=header();
 const warn=(!canSave?'<div class="warn card">⚠️ لەم وێبگەڕەدا زانیاری پاشەکەوت ناکرێت و بە داخستنی پەڕەکە دەسڕێتەوە.</div>':'')+(S.set.limit&&spent>S.set.limit?`<div class="warn card">⚠️ خەرجی ئەم مانگە لە سنوورەکەت تێپەڕیوە (${money(S.set.limit)})</div>`:'');
-$('main').innerHTML=warn+(tab==='rep'?reportPage():tab==='set'?settingsPage():tab==='debt'?debtPage():entryPage(tab));
+$('main').innerHTML=warn+(tab==='rep'?reportPage():tab==='set'?settingsPage():tab==='debt'?debtPage():entryPage(tab)+fxCard());
 $('nav').innerHTML=[['in','⬇️','داهات'],['out','⬆️','خەرجی'],['debt','🤝','قەرز'],['rep','📊','ڕاپۆرت'],['set','⚙️','ڕێکخستن']].map(t=>`<button data-tab="${t[0]}" ${tab===t[0]?'aria-current="page"':''}><span>${t[1]}</span>${t[2]}</button>`).join('')}
 
 function stopEdit(){if(editing){delete draft[editing.type||'debt'];editing=null}}
