@@ -179,6 +179,7 @@ return `<div class="card"><h2>⚙️ ڕێکخستنەکان</h2>
 <p class="mut">تەنها ناوی دراو دەگۆڕێت، بڕەکان ناگۆڕێن بۆ نرخی دراوی تر.</p>
 <label for="limit">سنووری خەرجی مانگانە (٠ = بێ سنوور)</label><input id="limit" inputmode="decimal" value="${S.set.limit||''}"></div>
 <div class="card"><h2>👤 هەژمار</h2><button type="button" class="big ghost" data-act="signout">🚪 چوونەدەرەوە لە هەژمار</button></div>
+<div class="card"><h2>🔔 ئاگادارکردنەوە</h2><p class="mut" data-nstate></p><button type="button" class="big" data-act="notify">🔔 چالاککردنی ئاگادارکردنەوە</button></div>
 <div class="card"><h2>💾 پاراستنی زانیاری</h2><p class="mut">زانیارییەکانت لە هەژمارەکەت پاشەکەوت دەکرێن. دەتوانیت کۆپییەکیش لای خۆت هەڵبگریت.</p>
 <button class="big" data-act="backup">📋 کۆپیکردنی زانیاری</button>
 <label for="bk">گەڕاندنەوە: کۆپییەکە لێرە دابنێ</label><textarea id="bk" rows="3" dir="ltr"></textarea>
@@ -320,6 +321,7 @@ unsub=col.onSnapshot({includeMetadataChanges:true},pull,fail)};
 <script src="https://www.gstatic.com/firebasejs/13.5.1/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/13.5.1/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/13.5.1/firebase-messaging-compat.js"></script>
 <script>
 (()=>{
 const G=$('gate'),FLAG='dahatakam.signedin';
@@ -344,6 +346,41 @@ catch(x){fail(x);if(verifier){verifier.clear();verifier=null;$('rc').innerHTML='
 $('gCode').onsubmit=e=>{e.preventDefault();e.stopPropagation();confirmation.confirm(toEn($('code').value)).catch(fail)};
 document.addEventListener('click',e=>{if(e.target.closest('[data-act=signout]'))auth.signOut()});
 })();
+</script>
+<div id="nAsk" hidden style="position:fixed;inset-inline:12px;bottom:84px;z-index:20;background:#fff;color:#17211d;border-radius:18px;padding:14px 16px;box-shadow:0 8px 30px #0005;text-align:center">
+<p style="margin:0 0 10px">🔔 دەتەوێت بیرت بخەینەوە خەرجی و داهاتەکانت تۆمار بکەیت؟</p>
+<button type="button" class="big" data-act="notify">بەڵێ</button><button type="button" class="big ghost" data-act="nlater">دواتر</button></div>
+<script>
+(()=>{
+const KEY='BFzwdSVz-Sg6HExbbR6tMKPjYaceAZyekdJp0_WUHKmVm3Ltndf99R0ZOL5KU9uffergRfcPJkDmMq2NoRRHG_s';
+const LATER='dahatakam.nlater';
+const ok=()=>'Notification' in window&&'serviceWorker' in navigator&&'PushManager' in window&&!!(window.firebase&&firebase.messaging);
+const ios=/iPhone|iPad|iPod/.test(navigator.userAgent);
+const signed=()=>!!(window.firebase&&firebase.apps.length&&firebase.auth().currentUser);
+let ready=false,busy=false,failed=false;
+const text=()=>!ok()?(ios?'لە ئایفۆن سەرەتا ئەپەکە بخەرە سەر شاشە (Share ← Add to Home Screen)، پاشان لەوێوە بیکەرەوە.':'ئەم وێبگەڕە پشتگیری ئاگادارکردنەوە ناکات.')
+:Notification.permission==='denied'?'ئاگادارکردنەوە ڕاگیراوە. لە ڕێکخستنی وێبگەڕ یان مۆبایلەکەت ڕێگەی پێ بدە.'
+:failed?'چالاک نەبوو. ئینتەرنێت بپشکنە و دووبارە هەوڵ بدە.'
+:ready?'✅ ئاگادارکردنەوە چالاکە.':'ڕۆژانە بیرت دەخەینەوە کە خەرجی و داهات و قەرزەکانت تۆمار بکەیت.';
+function paint(){
+ const t=text();document.querySelectorAll('[data-nstate]').forEach(e=>{if(e.textContent!==t)e.textContent=t});
+ document.querySelectorAll('main [data-act=notify]').forEach(b=>{const h=!ok()||ready||Notification.permission==='denied';if(b.hidden!==h)b.hidden=h});
+ let later;try{later=localStorage.getItem(LATER)}catch(e){}
+ const a=document.getElementById('nAsk');a.hidden=!(signed()&&ok()&&Notification.permission==='default'&&!later&&!a.dataset.off)}
+async function enable(){
+ if(busy||!ok())return;busy=true;failed=false;
+ try{if(await Notification.requestPermission()==='granted'){
+   const reg=await navigator.serviceWorker.ready;
+   const tk=await firebase.messaging().getToken({vapidKey:KEY,serviceWorkerRegistration:reg});ready=!!tk}}
+ catch(e){failed=true;console.warn(e)}
+ busy=false;paint()}
+document.addEventListener('click',e=>{
+ if(e.target.closest('[data-act=notify]')){document.getElementById('nAsk').dataset.off=1;enable()}
+ else if(e.target.closest('[data-act=nlater]')){document.getElementById('nAsk').dataset.off=1;try{localStorage.setItem(LATER,'1')}catch(x){}}
+ setTimeout(paint,0)});
+new MutationObserver(paint).observe(document.querySelector('main'),{childList:true});
+if(window.firebase&&firebase.apps.length)firebase.auth().onAuthStateChanged(u=>{if(u&&ok()&&Notification.permission==='granted')enable();setTimeout(paint,0)});
+paint()})();
 </script>
 <script>if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{})</script>
 </body>
